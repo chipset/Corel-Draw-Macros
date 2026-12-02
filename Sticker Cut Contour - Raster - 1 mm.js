@@ -5,7 +5,7 @@
     "use strict";
 
     var OFFSET_MM = 1; // Set the outside margin, e.g. 1, 2, 3, or 0 for the existing edge.
-    var CUT_SPOT_NAME = ""; // Optional exact spot swatch from an open CorelDRAW palette.
+    var CUT_SPOT_NAME = "PerfCutContour"; // Roland VersaWorks perforated-cut spot swatch; open its palette first.
     var TRACE_REMOVE_BACKGROUND = true;
     var TRACE_BITMAP = true;
 
@@ -239,13 +239,24 @@
         return Number(color.IsSpot) === 1 && String(color.Name) === CUT_SPOT_NAME;
     }
 
+    var manualSpot = false;
+
     function cutColor() {
         if (!CUT_SPOT_NAME) return host.CreateRGBColor(255, 0, 255);
         var palettes = items(host.Palettes);
         for (var i = 0; i < palettes.length; i++) {
-            var match = items(palettes[i].Colors).filter(spotMatches)[0];
-            if (match) return match;
+            var colors = typeof palettes[i].Colors === "function" ? palettes[i].Colors() : palettes[i].Colors;
+            if (!colors) {
+                if (String(palettes[i].Name).toLowerCase().indexOf("roland") !== -1) manualSpot = true;
+                continue;
+            }
+            var match = items(colors).filter(spotMatches)[0];
+            if (match) {
+                manualSpot = false;
+                return match;
+            }
         }
+        if (manualSpot) return host.CreateRGBColor(255, 0, 255);
         fail("Open a palette containing the exact spot swatch " + CUT_SPOT_NAME + ".");
     }
 
@@ -315,7 +326,7 @@
                 cut.Outline.Style = solid;
                 cut.Outline.Width = stroke;
                 if (Number(cut.Fill.Type) !== 0 || !(Number(cut.Outline.Width) > 0) ||
-                    (CUT_SPOT_NAME && !spotMatches(cut.Outline.Color))) {
+                    (CUT_SPOT_NAME && !manualSpot && !spotMatches(cut.Outline.Color))) {
                     fail("CorelDRAW could not apply the cut line style.");
                 }
                 cuts.Add(cut);
@@ -339,7 +350,8 @@
             doc.EndCommandGroup();
         }
         alert(loops.length + " closed exterior cut " + (loops.length === 1 ? "path" : "paths") +
-            " on " + CUT_LAYER + ".\nOutside margin " + OFFSET_MM + " mm.");
+            " on " + CUT_LAYER + ".\nOutside margin " + OFFSET_MM + " mm." +
+            (manualSpot ? "\nApply the Roland " + CUT_SPOT_NAME + " spot swatch to the selected cut paths manually before output." : ""));
     } catch (error) {
         alert(COMMAND + " stopped.\n\n" + String(error.message || error));
     }

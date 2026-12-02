@@ -58,7 +58,11 @@ function fixture(options = {}) {
             StaticID: nextID++, Type: type, Layer: parent, Curve: curve, LeftX, BottomY, RightX, TopY,
             Effects: { Count: 0 },
             Fill: { Type: 1, ApplyNoFill() { this.Type = 0; }, ApplyUniformFill() { this.Type = 1; } },
-            Outline: { Type: 0, Width: 0, Color: { CopyAssign(color) { this.rgb = color; } },
+            Outline: { Type: 0, Width: 0, Color: { CopyAssign(color) {
+                this.rgb = color;
+                this.IsSpot = color.IsSpot;
+                this.Name = color.Name;
+            } },
                 SetNoOutline() { this.Type = 0; } },
             CopyToLayer(destination) {
                 const copy = shape(destination, curve, type);
@@ -129,7 +133,16 @@ function fixture(options = {}) {
         CreateShapeRange: () => createRange(),
         ConvertUnits(value) { return value; },
         CreateRGBColor: (...rgb) => rgb,
-        OutlineStyles: { Item: () => ({ DashCount: 0 }) }
+        OutlineStyles: { Item: () => ({ DashCount: 0 }) },
+        Palettes: collection([{
+            Name: 'Roland VersaWorks',
+            Colors: options.paletteColorsUnavailable ? undefined : options.paletteColorsMethod ? () => collection([
+                { Name: 'PerfCutContour', IsSpot: true }
+            ]) : collection(options.noPerfSwatch ? [] : [
+                { Name: 'PerfCutContour', IsSpot: false },
+                { Name: 'PerfCutContour', IsSpot: true }
+            ])
+        }])
     };
     function run(width = 2, raster = options.raster || false, preset = null) {
         const code = preset ? script(raster, preset) :
@@ -164,12 +177,52 @@ test('vector contours discard holes and nested islands before and after contouri
         assert.equal(cut.Curve.SubPaths.Count, 1);
         assert.equal(cut.Curve.SubPaths.Item(1).Closed, true);
         assert.equal(cut.Fill.Type, 0);
-        assert.deepEqual(cut.Outline.Color.rgb, [255, 0, 255]);
+        assert.equal(cut.Outline.Color.Name, 'PerfCutContour');
+        assert.equal(cut.Outline.Color.IsSpot, true);
     }
     assert.deepEqual(f.artwork.objects, f.sources);
     assert.deepEqual(f.selection, f.cuts);
     assert.match(f.alerts[0], /2 closed/);
     assert.equal(f.commands.length, 2);
+});
+
+test('every contour template assigns the Roland perforated-cut spot swatch', () => {
+    for (const raster of [false, true]) {
+        for (const preset of [null, 1, 2, 3]) {
+            const f = fixture({ raster });
+            f.run(preset || 2, raster, preset);
+            assert.ok(f.cuts.length > 0);
+            for (const cut of f.cuts) {
+                assert.equal(cut.Outline.Color.Name, 'PerfCutContour');
+                assert.equal(cut.Outline.Color.IsSpot, true);
+            }
+        }
+    }
+});
+
+test('missing Roland perforated-cut swatch stops before drawing', () => {
+    const f = fixture({ noPerfSwatch: true });
+    f.run();
+    assert.equal(f.cuts.length, 0);
+    assert.deepEqual(f.commands, []);
+    assert.match(f.alerts[0], /PerfCutContour/);
+});
+
+test('raster and vector contours read CorelDRAW palette Colors as a method', () => {
+    for (const raster of [false, true]) {
+        const f = fixture({ raster, paletteColorsMethod: true });
+        f.run();
+        assert.ok(f.cuts.length > 0);
+        assert.equal(f.cuts[0].Outline.Color.Name, 'PerfCutContour');
+    }
+});
+
+test('CorelDRAW 2021 Mac still creates a raster cut when palette colors are unavailable', () => {
+    const f = fixture({ raster: true, paletteColorsUnavailable: true });
+    f.run();
+    assert.equal(f.cuts.length, 1);
+    assert.deepEqual(f.cuts[0].Outline.Color.rgb, [255, 0, 255]);
+    assert.match(f.alerts[0], /apply.*PerfCutContour.*manually/i);
 });
 
 test('raster traces a copy and supports a zero-width finished edge', () => {

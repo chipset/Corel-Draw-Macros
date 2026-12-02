@@ -24,10 +24,24 @@ their own paths, and enclosed holes and islands are dropped. The macro selects
 the finished closed curves on **Sticker Kiss Cut**. To change an existing cut's
 width, remove that cut before rerunning.
 
-The paths use a 0.1 mm solid magenta stroke by default. For software that
-requires a spot color, open the cutter palette and set `CUT_SPOT_NAME` to the
-exact spot swatch. Review the selected cut paths against the printed artwork
-before sending the job.
+The paths use a 0.1 mm solid stroke. Open the Roland palette in CorelDRAW
+first. When its colors are available to scripts, the macro assigns the
+`PerfCutContour` spot swatch for perforated cutting. In CorelDRAW 2021 for
+Mac, the macro instead creates and selects magenta cut paths and alerts you
+to apply `PerfCutContour` to their outlines manually before output. Set
+`CUT_SPOT_NAME` to `CutContour` for a regular contour cut. Review the
+selected cut paths against the printed artwork before sending the job.
+
+### Separate artwork from a white bitmap
+
+**Trim White and Separate Raster** works on one selected imported bitmap with
+a plain white or transparent background. It uses PowerTRACE only to find each
+disconnected outer silhouette, then clips a copy of the original bitmap into
+each silhouette. The results are separate, movable PowerClip objects on
+`Separated Raster Objects` with transparent surroundings; the original image
+is hidden, not deleted. Edit `MIN_OBJECT_MM` near the top to ignore tiny specks.
+Touching artwork stays together, and textured or uneven white backgrounds can
+produce extra islands or rough edges. Inspect the result before production.
 
 ### Bleed, layout, and proofs
 
@@ -51,6 +65,12 @@ before sending the job.
    the finished outline on `Sticker Kiss Cut`. The default sticker mode
    writes a PDF beside the CDR that displays the finished size and trim edge.
    Select through-cut and bleed artwork only if you want it visible on the proof.
+4. **Sticker Sheet Preflight** — Run on the active page without selecting
+   anything. It reports missing, open, duplicate, overlapping, or non-spot
+   cut paths and checks artwork-to-cut clearance. Put bleed geometry on a
+   visible `Sticker Bleed` layer to include the optional bleed-extent check.
+   Clearance, overlap, and bleed findings use bounding boxes; inspect actual
+   contours before production. The preflight does not change the drawing.
 
 ## Cups and UV prints
 
@@ -72,6 +92,12 @@ before sending the job.
    `TARGET_HEIGHT_MM` for a different scale. Set `WHITE_INK_PREVIEW = true`
    for a separate aligned coverage image of eligible solid artwork. Set the
    production ink layers in your printer software.
+4. **E1 Print Packet** — Save the CDR and select top-level artwork. The script
+   exports an aligned transparent PNG and a placement PDF with artwork size and
+   position in millimeters beside the CDR. Set `WHITE_PREVIEW` or
+   `GLOSS_PREVIEW` to `true` for optional silhouette previews of plain solid
+   vectors and text. These are visual references, not production ink masks.
+   Set bed, material, white ink, and gloss in the eufyMake editor.
 
 ## Roland BN-20A and Graphtec CE8000
 
